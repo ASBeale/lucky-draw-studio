@@ -82,8 +82,12 @@ const I18N = {
     btnExportJson: '📥 Export Backup (.json)',
     btnImportJson: '📤 Import Backup (.json)',
     statusAvail: 'Aktif',
+    statusWonShort: 'Menang',
     statusWon: (prize) => `Menang (${prize})`,
     statusAbsent: 'Gugur',
+    confirmRemoveWinnerStatus: (name, prize) => `"${name}" tercatat menang "${prize}". Ubah status dan keluarkan dari daftar pemenang hadiah tersebut?`,
+    promptSelectPrizeWin: (list) => `Pilih nomor hadiah yang dimenangkan:\n${list}`,
+    alertNoPrizeForWin: 'Tambahkan hadiah terlebih dahulu sebelum mengubah status ke Menang.',
     statsLine: (t, a, w, ab) => `Total: ${t} • Aktif: ${a} • Menang: ${w} • Tidak Hadir: ${ab}`,
     fsEnter: 'Mode Layar Penuh',
     fsExit: 'Keluar Layar Penuh (Esc)',
@@ -169,8 +173,12 @@ const I18N = {
     btnExportJson: '📥 Export Backup (.json)',
     btnImportJson: '📤 Import Backup (.json)',
     statusAvail: 'Active',
+    statusWonShort: 'Won',
     statusWon: (prize) => `Won (${prize})`,
     statusAbsent: 'Absent',
+    confirmRemoveWinnerStatus: (name, prize) => `"${name}" is listed as a winner for "${prize}". Change status and remove them from that prize?`,
+    promptSelectPrizeWin: (list) => `Enter the prize number won:\n${list}`,
+    alertNoPrizeForWin: 'Add a prize first before changing a participant status to Won.',
     statsLine: (t, a, w, ab) => `Total: ${t} • Active: ${a} • Won: ${w} • Absent: ${ab}`,
     fsEnter: 'Enter Fullscreen',
     fsExit: 'Exit Fullscreen (Esc)',
@@ -344,7 +352,7 @@ class SoundEngine {
 const sound = new SoundEngine();
 
 // ==========================================
-// 2. KONFETI
+// 2. KONFETI (Durasi Lama + Klik untuk Tutup)
 // ==========================================
 let confettiAnimId = null;
 let confettiDismissHandler = null;
@@ -365,7 +373,7 @@ function stopConfetti() {
 }
 
 function launchConfetti() {
-  stopConfetti(); // Bersihkan animasi sebelumnya jika masih berjalan
+  stopConfetti();
 
   const canvas = document.getElementById('confettiCanvas');
   const ctx = canvas.getContext('2d');
@@ -385,7 +393,7 @@ function launchConfetti() {
     vRot: Math.random() * 7 - 3.5
   }));
 
-  const maxFrames = 420; // ±7 detik di layar 60Hz (naikkan jika ingin lebih lama)
+  const maxFrames = 420; // ±7 detik di layar 60Hz
   let frames = 0;
 
   confettiDismissHandler = () => stopConfetti();
@@ -402,7 +410,6 @@ function launchConfetti() {
       p.y += p.vy;
       p.rot += p.vRot;
 
-      // Ulangi jatuh dari atas selama durasi belum habis
       if (p.y > canvas.height + 20 && frames < maxFrames - 90) {
         p.y = -20;
         p.x = Math.random() * canvas.width;
@@ -739,7 +746,7 @@ function renderModalLists() {
   const partContainer = document.getElementById('participantListContainer');
   partContainer.innerHTML = '';
   state.participants.forEach((p) => {
-    const label = p.status === 'available' ? t('statusAvail') : (p.status === 'won' ? t('statusWon', p.prizeWon) : t('statusAbsent'));
+    const wonLabel = p.status === 'won' && p.prizeWon ? t('statusWon', p.prizeWon) : t('statusWonShort');
     const row = document.createElement('div');
     row.className = 'list-item';
     row.innerHTML = `
@@ -748,7 +755,11 @@ function renderModalLists() {
         ${p.dept ? `<span style="color:var(--text-muted);font-size:0.82rem;"> — ${escapeHtml(p.dept)}</span>` : ''}
       </div>
       <div class="list-actions">
-        <span class="status-tag status-${p.status}">${label}</span>
+        <select class="status-select status-${p.status}" data-status-part="${p.id}">
+          <option value="available" ${p.status === 'available' ? 'selected' : ''}>${t('statusAvail')}</option>
+          <option value="absent" ${p.status === 'absent' ? 'selected' : ''}>${t('statusAbsent')}</option>
+          <option value="won" ${p.status === 'won' ? 'selected' : ''}>${escapeHtml(wonLabel)}</option>
+        </select>
         <button class="btn btn-edit btn-sm" data-edit-part="${p.id}">${t('btnEdit')}</button>
       </div>
     `;
@@ -968,6 +979,72 @@ document.addEventListener('DOMContentLoaded', () => {
     const newDept = prompt(t('promptPartDept'), person.dept || '');
     if (newDept !== null) person.dept = newDept.trim();
 
+    saveState();
+    renderAll();
+  });
+
+  // Edit Status Peserta (Aktif / Gugur / Menang)
+  document.getElementById('participantListContainer').addEventListener('change', (e) => {
+    const partId = e.target.dataset.statusPart;
+    if (!partId) return;
+
+    const person = state.participants.find(p => p.id === partId);
+    if (!person) return;
+
+    const oldStatus = person.status;
+    const newStatus = e.target.value;
+    if (oldStatus === newStatus) return;
+
+    if (oldStatus === 'won' && newStatus !== 'won') {
+      const ok = confirm(t('confirmRemoveWinnerStatus', person.name, person.prizeWon || '-'));
+      if (!ok) {
+        e.target.value = oldStatus;
+        return;
+      }
+      state.prizes.forEach(pr => {
+        if (Array.isArray(pr.winners)) {
+          pr.winners = pr.winners.filter(wId => wId !== person.id);
+        }
+      });
+      person.prizeWon = '';
+      person.status = newStatus;
+      saveState();
+      renderAll();
+      return;
+    }
+
+    if (newStatus === 'won') {
+      if (state.prizes.length === 0) {
+        alert(t('alertNoPrizeForWin'));
+        e.target.value = oldStatus;
+        return;
+      }
+      const listText = state.prizes.map((pr, idx) => `${idx + 1}. ${pr.name}`).join('\n');
+      const choiceStr = prompt(t('promptSelectPrizeWin', listText), '1');
+      if (choiceStr === null) {
+        e.target.value = oldStatus;
+        return;
+      }
+      const idx = parseInt(choiceStr, 10) - 1;
+      const targetPrize = state.prizes[idx];
+      if (!targetPrize) {
+        e.target.value = oldStatus;
+        return;
+      }
+
+      if (!Array.isArray(targetPrize.winners)) targetPrize.winners = [];
+      if (!targetPrize.winners.includes(person.id)) {
+        targetPrize.winners.push(person.id);
+      }
+      person.status = 'won';
+      person.prizeWon = targetPrize.name;
+      saveState();
+      renderAll();
+      return;
+    }
+
+    person.status = newStatus;
+    person.prizeWon = '';
     saveState();
     renderAll();
   });
