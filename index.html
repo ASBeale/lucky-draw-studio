@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title id="docTitle">Draw Studio — Live Event Doorprize</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-theme="sky">
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- Header Minimalis -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge" id="displayWebName">DRAW STUDIO</div>
+      <div class="brand-divider"></div>
+      <h1 class="event-title" id="displayEventName">Live Doorprize Event</h1>
+    </div>
+
+    <div class="controls">
+      <div class="pool-pill" id="poolPillTitle">
+        <span class="dot-live"></span>
+        <span data-i18n="activeLabel">Aktif:</span>
+        <strong id="availableCount">0</strong>
+      </div>
+
+      <button id="btnToggleLang" class="btn btn-ghost btn-lang" title="Switch Language">
+        ID
+      </button>
+
+      <button id="btnToggleBgm" class="btn btn-ghost">
+        🎵 BGM Off
+      </button>
+      <button id="btnExportCsv" class="btn btn-ghost">
+        📥 CSV
+      </button>
+      <button id="btnOpenSetup" class="btn btn-primary" data-i18n="btnSetup">
+        ⚙️ Pengaturan
+      </button>
+
+      <button id="btnFullscreen" class="btn btn-ghost btn-fs" aria-label="Toggle Fullscreen">
+        <svg id="iconFsEnter" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+          <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+          <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+          <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+        </svg>
+        <svg id="iconFsExit" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+          <path d="M8 3v3a2 2 0 0 1-2 2H3" />
+          <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
+          <path d="M3 16h3a2 2 0 0 1 2 2v3" />
+          <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Panggung Utama -->
+  <main class="stage">
+    <section class="prize-showcase">
+      <div class="prize-nav">
+        <button id="btnPrevPrize" class="btn-icon">‹</button>
+        <div class="select-wrap">
+          <select id="prizeSelect" class="prize-select"></select>
+        </div>
+        <button id="btnNextPrize" class="btn-icon">›</button>
+      </div>
+
+      <div class="prize-card">
+        <div class="prize-img-box">
+          <img id="prizeImage" src="" alt="Prize Image" />
+          <div id="prizePlaceholder" class="prize-placeholder">🎁</div>
+        </div>
+        <div class="prize-info">
+          <span class="quota-pill" id="prizeQuotaBadge">0 Pemenang</span>
+          <h2 id="prizeNameDisplay">Belum Ada Hadiah</h2>
+          <p id="prizeStatusText">Buka menu Pengaturan untuk menambahkan hadiah dan daftar peserta.</p>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button id="btnSpin" class="btn-spin" disabled>
+          MULAI UNDIAN
+        </button>
+      </div>
+    </section>
+
+    <section class="winners-grid" id="winnersGrid"></section>
+  </main>
+
+  <!-- Modal Pengaturan Universal -->
+  <div class="modal-backdrop hidden" id="setupModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div>
+          <h2 data-i18n="modalTitle">Pengaturan Acara</h2>
+          <p class="modal-subtitle" data-i18n="modalSubtitle">Semua data tersimpan lokal di browser. Gunakan Backup JSON untuk pindah perangkat.</p>
+        </div>
+        <button id="btnCloseSetup" class="btn-close" aria-label="Close">✕</button>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tabEvent" data-i18n="tabEvent">Acara & Tema</button>
+        <button class="tab-btn" data-tab="tabPrizes" data-i18n="tabPrizes">Hadiah</button>
+        <button class="tab-btn" data-tab="tabParticipants" data-i18n="tabParticipants">Peserta</button>
+        <button class="tab-btn" data-tab="tabData" data-i18n="tabData">Audio & Backup</button>
+      </div>
+
+      <!-- Tab 1: Acara & Tema -->
+      <div class="tab-panel active" id="tabEvent">
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label data-i18n="lblWebName">Nama Brand / Label Web</label>
+            <input type="text" id="inputWebName" placeholder="Contoh: DRAW STUDIO" />
+          </div>
+          <div class="form-group flex-2">
+            <label data-i18n="lblEventName">Nama Event / Acara</label>
+            <input type="text" id="inputEventName" placeholder="Contoh: Annual Gathering 2027" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label data-i18n="lblTheme">Tema Tampilan</label>
+          <div class="theme-selector">
+            <button type="button" class="theme-card active" data-theme-choice="sky">
+              <span class="swatch swatch-sky"></span>
+              <strong>Sky Pop</strong>
+              <small data-i18n="themeSkyDesc">Biru segar & putih</small>
+            </button>
+            <button type="button" class="theme-card" data-theme-choice="obsidian">
+              <span class="swatch swatch-obsidian"></span>
+              <strong>Berry Indigo</strong>
+              <small data-i18n="themeIndigoDesc">Ungu permen cerah</small>
+            </button>
+            <button type="button" class="theme-card" data-theme-choice="aurora">
+              <span class="swatch swatch-aurora"></span>
+              <strong>Mint Fizz</strong>
+              <small data-i18n="themeMintDesc">Toska segar & bersih</small>
+            </button>
+          </div>
+        </div>
+
+        <button id="btnSaveEvent" class="btn btn-primary" data-i18n="btnSaveEvent">Simpan Perubahan</button>
+      </div>
+
+      <!-- Tab 2: Hadiah -->
+      <div class="tab-panel" id="tabPrizes">
+        <form id="formAddPrize" class="prize-form">
+          <div class="form-row">
+            <div class="form-group flex-2">
+              <label data-i18n="lblPrizeName">Nama Hadiah</label>
+              <input type="text" id="inputPrizeName" required />
+            </div>
+            <div class="form-group flex-1">
+              <label data-i18n="lblWinnerCount">Jumlah Pemenang</label>
+              <input type="number" id="inputPrizeWinners" min="1" max="20" value="5" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label data-i18n="lblPrizeImage">Foto Hadiah (Otomatis dikompresi)</label>
+            <input type="file" id="inputPrizeImage" accept="image/*" />
+          </div>
+          <button type="submit" class="btn btn-primary" data-i18n="btnAddPrize">+ Tambah Hadiah</button>
+        </form>
+
+        <hr class="divider" />
+        <div id="prizeListContainer" class="list-container"></div>
+      </div>
+
+      <!-- Tab 3: Peserta -->
+      <div class="tab-panel" id="tabParticipants">
+        <div class="form-group">
+          <label data-i18n="lblBulkParticipants">Paste dari Excel / Sheets (1 baris = 1 orang)</label>
+          <textarea id="inputBulkParticipants" rows="6"></textarea>
+        </div>
+        <div class="btn-row">
+          <button id="btnAddParticipants" class="btn btn-primary" data-i18n="btnAddParticipants">+ Tambahkan Peserta</button>
+          <button id="btnResetStatuses" class="btn btn-warning" data-i18n="btnResetStatuses">Reset Status</button>
+          <button id="btnClearParticipants" class="btn btn-danger" data-i18n="btnClearParticipants">Hapus Semua</button>
+        </div>
+
+        <div class="stats-bar" id="participantStats"></div>
+        <div id="participantListContainer" class="list-container max-h-260"></div>
+      </div>
+
+      <!-- Tab 4: Audio & Backup -->
+      <div class="tab-panel" id="tabData">
+        <h3 data-i18n="audioHeading">Audio Kustom (Opsional)</h3>
+        <p class="hint" data-i18n="audioHint">Secara default aplikasi sudah memakai efek suara synth bawaan. Unggah file MP3 lokal hanya jika ingin menggantinya.</p>
+        <div class="audio-grid">
+          <div class="form-group">
+            <label data-i18n="lblBgm">Musik Latar (BGM)</label>
+            <input type="file" id="audioBgmInput" accept="audio/*" />
+          </div>
+          <div class="form-group">
+            <label data-i18n="lblDrum">Suara Drumroll</label>
+            <input type="file" id="audioDrumInput" accept="audio/*" />
+          </div>
+          <div class="form-group">
+            <label data-i18n="lblWin">Suara Pemenang</label>
+            <input type="file" id="audioWinInput" accept="audio/*" />
+          </div>
+        </div>
+
+        <hr class="divider" />
+        <h3 data-i18n="backupHeading">Backup & Pindah Perangkat (.JSON)</h3>
+        <p class="hint" data-i18n="backupHint">Simpan seluruh konfigurasi, foto hadiah, dan daftar peserta ke satu file untuk dipindahkan ke laptop lain.</p>
+        <div class="btn-row">
+          <button id="btnExportJson" class="btn btn-primary" data-i18n="btnExportJson">📥 Export Backup (.json)</button>
+          <label class="btn btn-ghost file-btn">
+            <span data-i18n="btnImportJson">📤 Import Backup (.json)</span>
+            <input type="file" id="inputImportJson" accept=".json,application/json" hidden />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
