@@ -42,6 +42,13 @@ const I18N = {
     btnReroll: '↻ Reroll (Tidak Hadir)',
     btnReset: 'Reset',
     btnDelete: 'Hapus',
+    btnEdit: 'Edit',
+    btnRemoveImg: 'Hapus Foto',
+    promptPrizeName: 'Ubah nama hadiah:',
+    promptPrizeCount: 'Ubah jumlah pemenang (1-20):',
+    confirmReplaceImg: 'Ingin mengganti foto hadiah ini?\nKlik OK untuk memilih foto baru, atau Cancel untuk tetap pakai foto sekarang.',
+    promptPartName: 'Ubah nama peserta:',
+    promptPartDept: 'Ubah divisi / keterangan (kosongkan jika tidak ada):',
     modalTitle: 'Pengaturan Acara',
     modalSubtitle: 'Semua data tersimpan lokal di browser. Gunakan Backup JSON untuk pindah perangkat.',
     tabEvent: 'Acara & Tema',
@@ -122,6 +129,13 @@ const I18N = {
     btnReroll: '↻ Reroll (Absent)',
     btnReset: 'Reset',
     btnDelete: 'Delete',
+    btnEdit: 'Edit',
+    btnRemoveImg: 'Remove Photo',
+    promptPrizeName: 'Edit prize name:',
+    promptPrizeCount: 'Edit winner count (1-20):',
+    confirmReplaceImg: 'Replace prize image?\nClick OK to pick a new image, or Cancel to keep current.',
+    promptPartName: 'Edit participant name:',
+    promptPartDept: 'Edit department / notes (leave empty if none):',
     modalTitle: 'Event Settings',
     modalSubtitle: 'All data is stored locally in your browser. Use JSON Backup to move across devices.',
     tabEvent: 'Event & Theme',
@@ -332,32 +346,68 @@ const sound = new SoundEngine();
 // ==========================================
 // 2. KONFETI
 // ==========================================
+let confettiAnimId = null;
+let confettiDismissHandler = null;
+
+function stopConfetti() {
+  if (confettiAnimId) {
+    cancelAnimationFrame(confettiAnimId);
+    confettiAnimId = null;
+  }
+  const canvas = document.getElementById('confettiCanvas');
+  if (canvas) {
+    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  }
+  if (confettiDismissHandler) {
+    document.removeEventListener('pointerdown', confettiDismissHandler);
+    confettiDismissHandler = null;
+  }
+}
+
 function launchConfetti() {
+  stopConfetti(); // Bersihkan animasi sebelumnya jika masih berjalan
+
   const canvas = document.getElementById('confettiCanvas');
   const ctx = canvas.getContext('2d');
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
 
   const colors = ['#0ea5e9', '#ff7a00', '#10b981', '#f43f5e', '#6366f1', '#38bdf8'];
-  const pieces = Array.from({ length: 120 }, () => ({
+  const pieces = Array.from({ length: 140 }, () => ({
     x: Math.random() * canvas.width,
     y: Math.random() * canvas.height - canvas.height,
     w: Math.random() * 9 + 5,
     h: Math.random() * 5 + 3,
     color: colors[Math.floor(Math.random() * colors.length)],
-    vy: Math.random() * 4 + 3,
-    vx: Math.random() * 3.5 - 1.75,
+    vy: Math.random() * 2.5 + 2,
+    vx: Math.random() * 3 - 1.5,
     rot: Math.random() * 360,
-    vRot: Math.random() * 8 - 4
+    vRot: Math.random() * 7 - 3.5
   }));
 
+  const maxFrames = 420; // ±7 detik di layar 60Hz (naikkan jika ingin lebih lama)
   let frames = 0;
+
+  confettiDismissHandler = () => stopConfetti();
+  setTimeout(() => {
+    if (confettiAnimId) {
+      document.addEventListener('pointerdown', confettiDismissHandler);
+    }
+  }, 150);
+
   function animate() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     pieces.forEach(p => {
       p.x += p.vx;
       p.y += p.vy;
       p.rot += p.vRot;
+
+      // Ulangi jatuh dari atas selama durasi belum habis
+      if (p.y > canvas.height + 20 && frames < maxFrames - 90) {
+        p.y = -20;
+        p.x = Math.random() * canvas.width;
+      }
+
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate((p.rot * Math.PI) / 180);
@@ -365,9 +415,13 @@ function launchConfetti() {
       ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
       ctx.restore();
     });
+
     frames++;
-    if (frames < 145) requestAnimationFrame(animate);
-    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (frames < maxFrames) {
+      confettiAnimId = requestAnimationFrame(animate);
+    } else {
+      stopConfetti();
+    }
   }
   animate();
 }
@@ -666,9 +720,11 @@ function renderModalLists() {
           <div style="font-size:0.78rem;color:var(--text-muted);">${t('winnerCountShort', p.winnerCount)}${p.winners?.length ? t('drawnSuffix') : ''}</div>
         </div>
       </div>
-      <div style="display:flex;gap:6px;">
-        ${p.winners?.length ? `<button class="btn btn-warning" data-reset-prize="${p.id}">${t('btnReset')}</button>` : ''}
-        <button class="btn btn-danger" data-del-prize="${p.id}">${t('btnDelete')}</button>
+      <div class="list-actions">
+        <button class="btn btn-edit btn-sm" data-edit-prize="${p.id}">${t('btnEdit')}</button>
+        ${p.image ? `<button class="btn btn-ghost btn-sm" data-clear-img="${p.id}">${t('btnRemoveImg')}</button>` : ''}
+        ${p.winners?.length ? `<button class="btn btn-warning btn-sm" data-reset-prize="${p.id}">${t('btnReset')}</button>` : ''}
+        <button class="btn btn-danger btn-sm" data-del-prize="${p.id}">${t('btnDelete')}</button>
       </div>
     `;
     prizeContainer.appendChild(item);
@@ -691,7 +747,10 @@ function renderModalLists() {
         <strong>${escapeHtml(p.name)}</strong>
         ${p.dept ? `<span style="color:var(--text-muted);font-size:0.82rem;"> — ${escapeHtml(p.dept)}</span>` : ''}
       </div>
-      <span class="status-tag status-${p.status}">${label}</span>
+      <div class="list-actions">
+        <span class="status-tag status-${p.status}">${label}</span>
+        <button class="btn btn-edit btn-sm" data-edit-part="${p.id}">${t('btnEdit')}</button>
+      </div>
     `;
     partContainer.appendChild(row);
   });
@@ -807,9 +866,66 @@ document.addEventListener('DOMContentLoaded', () => {
     renderAll();
   });
 
+  // Edit / Remove Image / Reset / Delete Prize
   document.getElementById('prizeListContainer').addEventListener('click', (e) => {
+    const editId = e.target.dataset.editPrize;
+    const clearImgId = e.target.dataset.clearImg;
     const delId = e.target.dataset.delPrize;
     const resetId = e.target.dataset.resetPrize;
+
+    if (editId) {
+      const target = state.prizes.find(p => p.id === editId);
+      if (!target) return;
+
+      const newName = prompt(t('promptPrizeName'), target.name);
+      if (newName === null) return;
+      const trimmedName = newName.trim();
+      if (trimmedName) {
+        const oldName = target.name;
+        target.name = trimmedName;
+        state.participants.forEach(emp => {
+          if (target.winners?.includes(emp.id) && emp.prizeWon === oldName) {
+            emp.prizeWon = trimmedName;
+          }
+        });
+      }
+
+      const newCountStr = prompt(t('promptPrizeCount'), target.winnerCount);
+      if (newCountStr !== null) {
+        const parsed = parseInt(newCountStr, 10);
+        if (!isNaN(parsed) && parsed >= 1 && parsed <= 20) {
+          target.winnerCount = parsed;
+        }
+      }
+
+      saveState();
+      renderAll();
+
+      if (confirm(t('confirmReplaceImg'))) {
+        const picker = document.createElement('input');
+        picker.type = 'file';
+        picker.accept = 'image/*';
+        picker.onchange = async (ev) => {
+          const file = ev.target.files[0];
+          if (!file) return;
+          target.image = await compressImage(file);
+          saveState();
+          renderAll();
+        };
+        picker.click();
+      }
+      return;
+    }
+
+    if (clearImgId) {
+      const target = state.prizes.find(p => p.id === clearImgId);
+      if (target) {
+        target.image = '';
+        saveState();
+        renderAll();
+      }
+      return;
+    }
 
     if (delId) {
       const target = state.prizes.find(p => p.id === delId);
@@ -821,6 +937,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (state.selectedPrizeId === delId) state.selectedPrizeId = state.prizes[0]?.id || null;
       saveState();
       renderAll();
+      return;
     }
 
     if (resetId) {
@@ -835,6 +952,24 @@ document.addEventListener('DOMContentLoaded', () => {
         renderAll();
       }
     }
+  });
+
+  // Edit Peserta (Nama & Divisi)
+  document.getElementById('participantListContainer').addEventListener('click', (e) => {
+    const editId = e.target.dataset.editPart;
+    if (!editId) return;
+    const person = state.participants.find(p => p.id === editId);
+    if (!person) return;
+
+    const newName = prompt(t('promptPartName'), person.name);
+    if (newName === null) return;
+    if (newName.trim()) person.name = newName.trim();
+
+    const newDept = prompt(t('promptPartDept'), person.dept || '');
+    if (newDept !== null) person.dept = newDept.trim();
+
+    saveState();
+    renderAll();
   });
 
   document.getElementById('btnAddParticipants').addEventListener('click', () => {
@@ -881,6 +1016,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderAll();
   });
 
+  // Export CSV (Excel-safe multi-column with ";" + UTF-8 BOM)
   document.getElementById('btnExportCsv').addEventListener('click', () => {
     const rows = [t('csvHeaders')];
     let no = 1;
@@ -898,9 +1034,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (rows.length === 1) return alert(t('alertNoCsv'));
 
-    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const sep = ';';
+    const csvBody = rows
+      .map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(sep))
+      .join('\r\n');
+    const csvContent = `\uFEFFsep=${sep}\r\n${csvBody}`;
+
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    a.href = URL.createObjectURL(new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }));
     a.download = `Winners_${state.eventName.replace(/\s+/g, '_')}.csv`;
     a.click();
   });

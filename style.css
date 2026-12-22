@@ -712,6 +712,28 @@ body {
 .list-item:hover { background: var(--surface-soft); }
 .list-item-left { display: flex; align-items: center; gap: 12px; }
 
+.list-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.btn-sm {
+  padding: 5px 11px;
+  font-size: 0.76rem;
+}
+
+.btn-edit {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: transparent;
+}
+.btn-edit:hover:not(:disabled) {
+  background: var(--primary);
+  color: #ffffff;
+}
+
 .thumb-mini {
   width: 44px;
   height: 44px;
@@ -744,9 +766,7 @@ body {
     gap: 10px;
   }
 
-  .brand {
-    justify-content: center;
-  }
+  .brand { justify-content: center; }
 
   .controls {
     justify-content: center;
@@ -775,40 +795,12 @@ body {
 }
 
 @media (max-width: 480px) {
-  .winners-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .winner-slot {
-    min-height: 170px;
-  }
-
-  .btn-icon {
-    width: 40px;
-    height: 40px;
-    font-size: 1.35rem;
-  }
-
-  .brand-divider {
-    display: none;
-  }
-
-  .brand {
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .modal-box {
-    border-radius: 18px;
-    padding: 16px;
-  }
-
-  .tabs {
-    gap: 4px;
-  }
-
-  .tab-btn {
-    padding: 7px 12px;
-    font-size: 0.8rem;
-  }
+  .winners-grid { grid-template-columns: 1fr; }
+  .winner-slot { min-height: 170px; }
+  .btn-icon { width: 40px; height: 40px; font-size: 1.35rem; }
+  .brand-divider { display: none; }
+  .brand { flex-direction: column; gap: 4px; }
+  .modal-box { border-radius: 18px; padding: 16px; }
+  .tabs { gap: 4px; }
+  .tab-btn { padding: 7px 12px; font-size: 0.8rem; }
 }
