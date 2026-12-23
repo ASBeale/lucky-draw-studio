@@ -7,10 +7,53 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=13" />
+  <link rel="stylesheet" href="style.css?v=17" />
 </head>
 <body data-theme="sky">
   <canvas id="confettiCanvas"></canvas>
+
+  <!-- Latar Belakang Siluet Mengambang -->
+  <div class="bg-shapes" aria-hidden="true">
+    <!-- Lingkaran -->
+    <span class="bg-shape shape-circle s1"></span>
+    <span class="bg-shape shape-circle s2"></span>
+    <span class="bg-shape shape-circle s3"></span>
+
+    <!-- Kotak rounded -->
+    <span class="bg-shape shape-square s4"></span>
+    <span class="bg-shape shape-square s5"></span>
+
+    <!-- Segitiga -->
+    <svg class="bg-shape shape-tri s6" viewBox="0 0 100 100" fill="currentColor">
+      <polygon points="50,8 94,88 6,88" stroke="currentColor" stroke-width="10" stroke-linejoin="round" />
+    </svg>
+    <svg class="bg-shape shape-tri s7" viewBox="0 0 100 100" fill="currentColor">
+      <polygon points="50,8 94,88 6,88" stroke="currentColor" stroke-width="10" stroke-linejoin="round" />
+    </svg>
+
+    <!-- Siluet Kado -->
+    <svg class="bg-shape shape-gift s8" viewBox="0 0 64 64" fill="currentColor">
+      <path d="M26 10c-5 0-9 3.5-9 7.5 0 2.5 1.3 4.5 3.4 5.5H8a4 4 0 0 0-4 4v6a2 2 0 0 0 2 2h22V23h8v12h22a2 2 0 0 0 2-2v-6a4 4 0 0 0-4-4H43.6c2.1-1 3.4-3 3.4-5.5 0-4-4-7.5-9-7.5-3.2 0-5.4 1.8-6 4-.6-2.2-2.8-4-6-4zm0 5c2.2 0 3.5 1.4 3.5 3s-1.3 3-3.5 3c-2.2 0-3.5-1.2-3.5-3s1.3-3 3.5-3zm12 0c2.2 0 3.5 1.4 3.5 3s-1.3 3-3.5 3c-2.2 0-3.5-1.2-3.5-3s1.3-3 3.5-3zM8 39v17a4 4 0 0 0 4 4h16V39H8zm28 0v21h16a4 4 0 0 0 4-4V39H36z" />
+    </svg>
+    <svg class="bg-shape shape-gift s9" viewBox="0 0 64 64" fill="currentColor">
+      <path d="M26 10c-5 0-9 3.5-9 7.5 0 2.5 1.3 4.5 3.4 5.5H8a4 4 0 0 0-4 4v6a2 2 0 0 0 2 2h22V23h8v12h22a2 2 0 0 0 2-2v-6a4 4 0 0 0-4-4H43.6c2.1-1 3.4-3 3.4-5.5 0-4-4-7.5-9-7.5-3.2 0-5.4 1.8-6 4-.6-2.2-2.8-4-6-4zm0 5c2.2 0 3.5 1.4 3.5 3s-1.3 3-3.5 3c-2.2 0-3.5-1.2-3.5-3s1.3-3 3.5-3zm12 0c2.2 0 3.5 1.4 3.5 3s-1.3 3-3.5 3c-2.2 0-3.5-1.2-3.5-3s1.3-3 3.5-3zM8 39v17a4 4 0 0 0 4 4h16V39H8zm28 0v21h16a4 4 0 0 0 4-4V39H36z" />
+    </svg>
+    <svg class="bg-shape shape-gift s10" viewBox="0 0 64 64" fill="currentColor">
+      <path d="M26 10c-5 0-9 3.5-9 7.5 0 2.5 1.3 4.5 3.4 5.5H8a4 4 0 0 0-4 4v6a2 2 0 0 0 2 2h22V23h8v12h22a2 2 0 0 0 2-2v-6a4 4 0 0 0-4-4H43.6c2.1-1 3.4-3 3.4-5.5 0-4-4-7.5-9-7.5-3.2 0-5.4 1.8-6 4-.6-2.2-2.8-4-6-4zm0 5c2.2 0 3.5 1.4 3.5 3s-1.3 3-3.5 3c-2.2 0-3.5-1.2-3.5-3s1.3-3 3.5-3zm12 0c2.2 0 3.5 1.4 3.5 3s-1.3 3-3.5 3c-2.2 0-3.5-1.2-3.5-3s1.3-3 3.5-3zM8 39v17a4 4 0 0 0 4 4h16V39H8zm28 0v21h16a4 4 0 0 0 4-4V39H36z" />
+    </svg>
+
+    <!-- Tambahan pengisi area pinggir & bawah -->
+    <span class="bg-shape shape-circle s11"></span>
+    <span class="bg-shape shape-square s12"></span>
+    <span class="bg-shape shape-circle s13"></span>
+    <svg class="bg-shape shape-tri s14" viewBox="0 0 100 100" fill="currentColor">
+      <polygon points="50,8 94,88 6,88" stroke="currentColor" stroke-width="10" stroke-linejoin="round" />
+    </svg>
+    <svg class="bg-shape shape-gift s15" viewBox="0 0 64 64" fill="currentColor">
+      <path d="M26 10c-5 0-9 3.5-9 7.5 0 2.5 1.3 4.5 3.4 5.5H8a4 4 0 0 0-4 4v6a2 2 0 0 0 2 2h22V23h8v12h22a2 2 0 0 0 2-2v-6a4 4 0 0 0-4-4H43.6c2.1-1 3.4-3 3.4-5.5 0-4-4-7.5-9-7.5-3.2 0-5.4 1.8-6 4-.6-2.2-2.8-4-6-4zm0 5c2.2 0 3.5 1.4 3.5 3s-1.3 3-3.5 3c-2.2 0-3.5-1.2-3.5-3s1.3-3 3.5-3zm12 0c2.2 0 3.5 1.4 3.5 3s-1.3 3-3.5 3c-2.2 0-3.5-1.2-3.5-3s1.3-3 3.5-3zM8 39v17a4 4 0 0 0 4 4h16V39H8zm28 0v21h16a4 4 0 0 0 4-4V39H36z" />
+    </svg>
+    <span class="bg-shape shape-square s16"></span>
+  </div>
 
   <!-- Header Minimalis -->
   <header class="topbar">
