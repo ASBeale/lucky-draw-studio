@@ -379,13 +379,32 @@ class SoundEngine {
 
   startSynthBgm() {
     this.stopSynthBgm();
-    const notes = [261.63, 329.63, 392.0, 493.88, 392.0, 329.63];
+  
+    // C4=261.63, E4=329.63, F4=349.23, G4=392.00, A4=440.00, B4=493.88
+    // A3=220.00, C5=523.25, F3=174.61
+    const sequence = [
+      // Cmaj7 (naik turun)
+      261.63, 329.63, 392.00, 493.88, 392.00, 329.63, 261.63, null,
+      261.63, 329.63, 392.00, 493.88, 392.00, 329.63, null,   null,
+  
+      // Am (A3 - C4 - E4 - A4)
+      220.00, 261.63, 329.63, 440.00, 329.63, 261.63, 220.00, null,
+      220.00, 261.63, 329.63, 440.00, 329.63, 261.63, null,   null,
+  
+      // F (F3 - A3 - C4 - F4) lalu variasi A3 - C4 - F4
+      174.61, 220.00, 261.63, 349.23, 261.63, 220.00, 174.61, null,
+      220.00, 261.63, 349.23, 261.63, 220.00, null,   null,   null
+    ];
+  
     let step = 0;
     this.bgmInterval = setInterval(() => {
       if (!bgmPlaying || isSpinning) return;
-      this.playTone(notes[step % notes.length], 0.2, 'triangle', 0.045);
+      const freq = sequence[step % sequence.length];
+      if (freq !== null) {
+        this.playTone(freq, 0.28, 'triangle', 0.045);
+      }
       step++;
-    }, 340);
+    }, 260); // 260ms biar alur arpeggionya enak & nggak kecepetan/kelambatan
   }
 
   stopSynthBgm() {
