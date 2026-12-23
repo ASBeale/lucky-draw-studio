@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title id="docTitle">Draw Studio — Live Event Doorprize</title>
+  <title>Draw Studio — Live Event Doorprize</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=13" />
 </head>
 <body data-theme="sky">
   <canvas id="confettiCanvas"></canvas>
@@ -26,6 +26,14 @@
         <span data-i18n="activeLabel">Aktif:</span>
         <strong id="availableCount">0</strong>
       </div>
+
+      <button id="btnStartTour" class="btn btn-ghost btn-icon-sm" title="Panduan Singkat" aria-label="Panduan Singkat">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18h6" />
+          <path d="M10 22h4" />
+          <path d="M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.3 1 2.1V17h6v-.2c0-.8.3-1.6 1-2.1A7 7 0 0 0 12 2z" />
+        </svg>
+      </button>
 
       <button id="btnToggleLang" class="btn btn-ghost btn-lang" title="Switch Language">
         ID
@@ -64,7 +72,7 @@
       <div class="prize-nav">
         <button id="btnPrevPrize" class="btn-icon">‹</button>
         <div class="select-wrap">
-          <select id="prizeSelect" class="prize-select"></select>
+          <select id="prizeSelect" class="prize-select" aria-label="Pilih Hadiah"></select>
         </div>
         <button id="btnNextPrize" class="btn-icon">›</button>
       </div>
@@ -167,6 +175,9 @@
         </form>
 
         <hr class="divider" />
+        <div class="search-bar-wrap">
+          <input type="search" id="searchPrizeModal" class="search-input" />
+        </div>
         <div id="prizeListContainer" class="list-container"></div>
       </div>
 
@@ -183,6 +194,9 @@
         </div>
 
         <div class="stats-bar" id="participantStats"></div>
+        <div class="search-bar-wrap">
+          <input type="search" id="searchParticipantModal" class="search-input" />
+        </div>
         <div id="participantListContainer" class="list-container max-h-260"></div>
       </div>
 
@@ -219,6 +233,118 @@
     </div>
   </div>
 
-  <script src="app.js?v=3"></script>
+  <!-- Sub-Modal: Edit Hadiah -->
+  <div class="modal-backdrop modal-backdrop-top hidden" id="editPrizeModal">
+    <div class="modal-box modal-box-sm">
+      <div class="modal-header">
+        <div>
+          <h2 data-i18n="editPrizeTitle">Edit Hadiah</h2>
+          <p class="modal-subtitle" data-i18n="editPrizeSubtitle">Perbarui nama, kuota pemenang, atau foto hadiah.</p>
+        </div>
+        <button type="button" id="btnCloseEditPrize" class="btn-close" aria-label="Close">✕</button>
+      </div>
+      <form id="formEditPrize">
+        <div class="form-group">
+          <label data-i18n="lblPrizeName">Nama Hadiah</label>
+          <input type="text" id="editPrizeName" required />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblWinnerCount">Jumlah Pemenang</label>
+          <input type="number" id="editPrizeWinners" min="1" max="20" required />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblEditPrizeImage">Ganti Foto Hadiah (Opsional)</label>
+          <div class="edit-img-preview" id="editPrizeImgPreviewWrap">
+            <img id="editPrizeImgPreview" src="" alt="Preview" />
+            <div id="editPrizeImgPlaceholder" class="edit-img-placeholder">🎁</div>
+            <button type="button" id="btnClearEditPrizeImg" class="btn btn-ghost btn-sm" data-i18n="btnRemoveImg">Hapus Foto</button>
+          </div>
+          <input type="file" id="editPrizeImageInput" accept="image/*" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="btnCancelEditPrize" class="btn btn-ghost" data-i18n="btnCancel">Batal</button>
+          <button type="submit" class="btn btn-primary" data-i18n="btnSaveEvent">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sub-Modal: Edit Peserta -->
+  <div class="modal-backdrop modal-backdrop-top hidden" id="editParticipantModal">
+    <div class="modal-box modal-box-sm">
+      <div class="modal-header">
+        <div>
+          <h2 data-i18n="editPartTitle">Edit Peserta</h2>
+          <p class="modal-subtitle" data-i18n="editPartSubtitle">Perbarui nama atau divisi / keterangan peserta.</p>
+        </div>
+        <button type="button" id="btnCloseEditPart" class="btn-close" aria-label="Close">✕</button>
+      </div>
+      <form id="formEditParticipant">
+        <div class="form-group">
+          <label data-i18n="lblPartName">Nama Peserta</label>
+          <input type="text" id="editPartName" required />
+        </div>
+        <div class="form-group">
+          <label data-i18n="lblPartDept">Divisi / Keterangan (Opsional)</label>
+          <input type="text" id="editPartDept" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="btnCancelEditPart" class="btn btn-ghost" data-i18n="btnCancel">Batal</button>
+          <button type="submit" class="btn btn-primary" data-i18n="btnSaveEvent">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sub-Modal: Pilih Hadiah untuk Status Menang -->
+  <div class="modal-backdrop modal-backdrop-top hidden" id="selectPrizeWinModal">
+    <div class="modal-box modal-box-sm">
+      <div class="modal-header">
+        <div>
+          <h2 data-i18n="selectPrizeWinTitle">Pilih Hadiah Pemenang</h2>
+          <p class="modal-subtitle" id="selectPrizeWinSubtitle"></p>
+        </div>
+        <button type="button" id="btnCloseSelectPrizeWin" class="btn-close" aria-label="Close">✕</button>
+      </div>
+      <form id="formSelectPrizeWin">
+        <div class="form-group">
+          <label data-i18n="lblSelectPrize">Hadiah yang Dimenangkan</label>
+          <select id="selectPrizeWinDropdown" class="form-select"></select>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="btnCancelSelectPrizeWin" class="btn btn-ghost" data-i18n="btnCancel">Batal</button>
+          <button type="submit" class="btn btn-primary" data-i18n="btnSaveEvent">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Lightbox Preview Gambar Hadiah -->
+  <div class="lightbox-backdrop hidden" id="imageLightbox" aria-hidden="true">
+    <button type="button" class="lightbox-close" id="btnCloseLightbox" aria-label="Close Preview">✕</button>
+    <div class="lightbox-content">
+      <img id="lightboxImg" src="" alt="Preview Hadiah" />
+      <p id="lightboxCaption"></p>
+    </div>
+  </div>
+
+  <!-- Spotlight Tutorial Overlay -->
+  <div id="tourOverlay" class="tour-overlay hidden" aria-hidden="true">
+    <div id="tourSpotlight" class="tour-spotlight"></div>
+    <div id="tourTooltip" class="tour-tooltip" role="dialog" aria-modal="true">
+      <div class="tour-meta">
+        <span id="tourStepBadge" class="tour-badge">1 / 11</span>
+        <button type="button" id="btnTourSkip" class="tour-skip">Lewati</button>
+      </div>
+      <h3 id="tourTitle">Judul</h3>
+      <div id="tourDesc" class="tour-desc"></div>
+      <div class="tour-actions">
+        <button type="button" id="btnTourPrev" class="btn btn-ghost btn-sm">Sebelumnya</button>
+        <button type="button" id="btnTourNext" class="btn btn-primary btn-sm">Lanjut</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=13"></script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 const STORAGE_KEY = 'lucky_draw_studio_v2';
+const TOUR_SEEN_KEY = 'lucky_draw_tour_seen_v1';
 
 let state = {
   webName: 'DRAW STUDIO',
@@ -12,6 +13,14 @@ let state = {
 
 let isSpinning = false;
 let bgmPlaying = false;
+
+// State sementara untuk sub-modal edit & pencarian
+let editingPrizeId = null;
+let editingPrizePendingImage = null; // null = tidak diubah, '' = hapus, dataURL = baru
+let editingPartId = null;
+let pendingWinPartId = null;
+let prizeModalQuery = '';
+let participantModalQuery = '';
 
 // ==========================================
 // 0. KAMUS BAHASA (ID / EN)
@@ -43,12 +52,22 @@ const I18N = {
     btnReset: 'Reset',
     btnDelete: 'Hapus',
     btnEdit: 'Edit',
+    btnCancel: 'Batal',
     btnRemoveImg: 'Hapus Foto',
-    promptPrizeName: 'Ubah nama hadiah:',
-    promptPrizeCount: 'Ubah jumlah pemenang (1-20):',
-    confirmReplaceImg: 'Ingin mengganti foto hadiah ini?\nKlik OK untuk memilih foto baru, atau Cancel untuk tetap pakai foto sekarang.',
-    promptPartName: 'Ubah nama peserta:',
-    promptPartDept: 'Ubah divisi / keterangan (kosongkan jika tidak ada):',
+    phSearchPrize: 'Cari nama hadiah...',
+    phSearchParticipant: 'Cari nama, divisi, atau status...',
+    noMatchPrize: 'Hadiah tidak ditemukan.',
+    noMatchParticipant: 'Peserta tidak ditemukan.',
+    editPrizeTitle: 'Edit Hadiah',
+    editPrizeSubtitle: 'Perbarui nama, kuota pemenang, atau foto hadiah.',
+    lblEditPrizeImage: 'Ganti Foto Hadiah (Opsional)',
+    editPartTitle: 'Edit Peserta',
+    editPartSubtitle: 'Perbarui nama atau divisi / keterangan peserta.',
+    lblPartName: 'Nama Peserta',
+    lblPartDept: 'Divisi / Keterangan (Opsional)',
+    selectPrizeWinTitle: 'Pilih Hadiah Pemenang',
+    selectPrizeWinSubtitle: (name) => `Pilih hadiah yang dimenangkan oleh "${name}".`,
+    lblSelectPrize: 'Hadiah yang Dimenangkan',
     modalTitle: 'Pengaturan Acara',
     modalSubtitle: 'Semua data tersimpan lokal di browser. Gunakan Backup JSON untuk pindah perangkat.',
     tabEvent: 'Acara & Tema',
@@ -86,7 +105,6 @@ const I18N = {
     statusWon: (prize) => `Menang (${prize})`,
     statusAbsent: 'Gugur',
     confirmRemoveWinnerStatus: (name, prize) => `"${name}" tercatat menang "${prize}". Ubah status dan keluarkan dari daftar pemenang hadiah tersebut?`,
-    promptSelectPrizeWin: (list) => `Pilih nomor hadiah yang dimenangkan:\n${list}`,
     alertNoPrizeForWin: 'Tambahkan hadiah terlebih dahulu sebelum mengubah status ke Menang.',
     statsLine: (t, a, w, ab) => `Total: ${t} • Aktif: ${a} • Menang: ${w} • Tidak Hadir: ${ab}`,
     fsEnter: 'Mode Layar Penuh',
@@ -106,7 +124,43 @@ const I18N = {
     alertBackupErr: 'File backup tidak valid atau rusak.',
     csvHeaders: ['No', 'Nama Hadiah', 'Nama Pemenang', 'Divisi/Keterangan', 'Status'],
     csvWon: 'Menang',
-    csvAbsent: 'Tidak Hadir'
+    csvAbsent: 'Tidak Hadir',
+    tourBtnTitle: 'Panduan Singkat',
+    tourSkip: 'Lewati',
+    tourPrev: 'Sebelumnya',
+    tourNext: 'Lanjut',
+    tourDone: 'Selesai',
+    tourSteps: [
+      { target: '#btnStartTour', title: '1. Tombol Panduan Interaktif', desc: 'Klik ikon lampu ini kapan saja untuk mengulang panduan. Anda juga bisa memakai tombol panah kiri/kanan di keyboard untuk berpindah langkah.' },
+      { target: '#poolPillTitle', title: '2. Indikator Sisa Peserta Aktif', desc: 'Menampilkan jumlah peserta yang masih memenuhi syarat untuk diundi. Nama yang sudah menang atau ditandai gugur otomatis tidak ikut terundi lagi.' },
+      { target: '#btnToggleLang', title: '3. Ganti Bahasa (ID / EN)', desc: 'Ubah seluruh teks aplikasi antara Bahasa Indonesia dan English dalam satu klik. Pengaturan bahasa otomatis tersimpan di browser.' },
+      { target: '#btnToggleBgm', title: '4. Musik Latar (BGM)', desc: 'Nyalakan atau matikan musik latar saat acara berlangsung. Volume BGM otomatis mengecil saat drumroll undian berputar, dan bisa diganti MP3 sendiri di menu Pengaturan.' },
+      {
+        target: '#btnOpenSetup',
+        title: '5. Pusat Pengaturan & Data',
+        desc: `Semua persiapan acara terbagi dalam 4 tab:
+          <ul>
+            <li><strong>Acara & Tema:</strong> Nama event dan warna tampilan.</li>
+            <li><strong>Hadiah:</strong> Tambah, cari, edit, atur kuota, dan foto.</li>
+            <li><strong>Peserta:</strong> Paste dari Excel, cari, edit nama, dan ubah status.</li>
+            <li><strong>Audio & Backup:</strong> Unggah MP3 dan ekspor/impor JSON.</li>
+          </ul>`
+      },
+      { target: '#btnFullscreen', title: '6. Mode Layar Penuh', desc: 'Sangat disarankan saat menampilkan undian di proyektor atau TV besar agar antarmuka terlihat bersih tanpa address bar browser. Tekan Esc untuk keluar.' },
+      { target: '.prize-nav', title: '7. Pilih Hadiah yang Diundi', desc: 'Gunakan panah kiri/kanan atau dropdown di tengah untuk berpindah hadiah. Hadiah yang sudah selesai diundi akan otomatis diberi tanda centang (✓).' },
+      { target: '.prize-img-box', title: '8. Preview Foto Hadiah (Zoom)', desc: 'Jika hadiah memiliki foto, klik kotak gambar ini untuk menampilkan versi pop-up besar (lightbox) agar detail hadiah terlihat jelas oleh audiens.' },
+      { target: '.prize-info', title: '9. Info Kuota & Status Hadiah', desc: 'Memantau jumlah kuota pemenang untuk hadiah yang aktif sekaligus status apakah hadiah tersebut masih siap diundi atau sudah memiliki pemenang.' },
+      {
+        target: '#btnSpin',
+        title: '10. Mulai Undian & Reroll',
+        desc: `Mulai mengundi seluruh slot pemenang sekaligus lengkap dengan drumroll dan konfeti.
+          <ul>
+            <li>Klik layar mana saja untuk menghentikan konfeti lebih cepat.</li>
+            <li>Gunakan tombol <strong>Reroll</strong> di kartu jika pemenang tidak hadir.</li>
+          </ul>`
+      },
+      { target: '#btnExportCsv', title: '11. Export Rekap ke Excel', desc: 'Setelah acara selesai, klik tombol ini untuk mengunduh laporan lengkap berisi daftar pemenang dan peserta tidak hadir dalam format CSV yang langsung rapi dibuka di Excel.' }
+    ]
   },
   en: {
     activeLabel: 'Active:',
@@ -134,12 +188,22 @@ const I18N = {
     btnReset: 'Reset',
     btnDelete: 'Delete',
     btnEdit: 'Edit',
+    btnCancel: 'Cancel',
     btnRemoveImg: 'Remove Photo',
-    promptPrizeName: 'Edit prize name:',
-    promptPrizeCount: 'Edit winner count (1-20):',
-    confirmReplaceImg: 'Replace prize image?\nClick OK to pick a new image, or Cancel to keep current.',
-    promptPartName: 'Edit participant name:',
-    promptPartDept: 'Edit department / notes (leave empty if none):',
+    phSearchPrize: 'Search prize name...',
+    phSearchParticipant: 'Search name, department, or status...',
+    noMatchPrize: 'No matching prizes found.',
+    noMatchParticipant: 'No matching participants found.',
+    editPrizeTitle: 'Edit Prize',
+    editPrizeSubtitle: 'Update prize name, winner quota, or photo.',
+    lblEditPrizeImage: 'Replace Prize Image (Optional)',
+    editPartTitle: 'Edit Participant',
+    editPartSubtitle: 'Update participant name or department / notes.',
+    lblPartName: 'Participant Name',
+    lblPartDept: 'Department / Notes (Optional)',
+    selectPrizeWinTitle: 'Select Winning Prize',
+    selectPrizeWinSubtitle: (name) => `Choose the prize won by "${name}".`,
+    lblSelectPrize: 'Prize Won',
     modalTitle: 'Event Settings',
     modalSubtitle: 'All data is stored locally in your browser. Use JSON Backup to move across devices.',
     tabEvent: 'Event & Theme',
@@ -177,7 +241,6 @@ const I18N = {
     statusWon: (prize) => `Won (${prize})`,
     statusAbsent: 'Absent',
     confirmRemoveWinnerStatus: (name, prize) => `"${name}" is listed as a winner for "${prize}". Change status and remove them from that prize?`,
-    promptSelectPrizeWin: (list) => `Enter the prize number won:\n${list}`,
     alertNoPrizeForWin: 'Add a prize first before changing a participant status to Won.',
     statsLine: (t, a, w, ab) => `Total: ${t} • Active: ${a} • Won: ${w} • Absent: ${ab}`,
     fsEnter: 'Enter Fullscreen',
@@ -197,7 +260,43 @@ const I18N = {
     alertBackupErr: 'Backup file is invalid or corrupted.',
     csvHeaders: ['No', 'Prize Name', 'Winner Name', 'Department/Notes', 'Status'],
     csvWon: 'Won',
-    csvAbsent: 'Absent'
+    csvAbsent: 'Absent',
+    tourBtnTitle: 'Quick Tour',
+    tourSkip: 'Skip',
+    tourPrev: 'Back',
+    tourNext: 'Next',
+    tourDone: 'Done',
+    tourSteps: [
+      { target: '#btnStartTour', title: '1. Interactive Tour Button', desc: 'Click this lightbulb icon anytime to replay this guide. You can also navigate using Left/Right arrow keys.' },
+      { target: '#poolPillTitle', title: '2. Remaining Active Pool', desc: 'Displays how many participants are still eligible for the draw. Winners and absent entries are automatically excluded.' },
+      { target: '#btnToggleLang', title: '3. Language Switch (ID / EN)', desc: 'Toggle the entire interface between Bahasa Indonesia and English with one click. Your preference is saved locally.' },
+      { target: '#btnToggleBgm', title: '4. Background Music (BGM)', desc: 'Turn background music on or off during the event. It automatically ducks when the drumroll plays, and can be replaced with custom MP3s in Settings.' },
+      {
+        target: '#btnOpenSetup',
+        title: '5. Event Settings & Data',
+        desc: `Manage everything across 4 tabs:
+          <ul>
+            <li><strong>Event & Theme:</strong> Event title and color theme.</li>
+            <li><strong>Prizes:</strong> Add, search, edit, set quotas, and upload photos.</li>
+            <li><strong>Participants:</strong> Bulk paste from Excel, search, edit info, and status.</li>
+            <li><strong>Audio & Backup:</strong> Custom MP3s and JSON backup.</li>
+          </ul>`
+      },
+      { target: '#btnFullscreen', title: '6. Fullscreen Mode', desc: 'Recommended when presenting on a projector or large TV so the stage stays clean without browser toolbars. Press Esc to exit.' },
+      { target: '.prize-nav', title: '7. Select Active Prize', desc: 'Use the left/right arrows or the dropdown menu to switch prizes. Prizes that have already been drawn display a checkmark (✓).' },
+      { target: '.prize-img-box', title: '8. Zoomable Prize Photo', desc: 'When a prize has an image, click this box to open a large lightbox preview so the audience can see the details clearly.' },
+      { target: '.prize-info', title: '9. Quota & Prize Status', desc: 'Shows how many winners will be drawn for the selected prize and whether it is ready to draw or already completed.' },
+      {
+        target: '#btnSpin',
+        title: '10. Start Draw & Reroll',
+        desc: `Draw all winner slots at once with drumroll and confetti.
+          <ul>
+            <li>Click anywhere on screen to dismiss confetti early.</li>
+            <li>Use <strong>Reroll</strong> on any card if a winner is absent.</li>
+          </ul>`
+      },
+      { target: '#btnExportCsv', title: '11. Export Report to Excel', desc: 'Download the complete winners and absent list as an Excel-ready CSV file once the draw wraps up.' }
+    ]
   }
 };
 
@@ -215,6 +314,7 @@ function applyLanguage() {
     el.textContent = t(el.dataset.i18n);
   });
 
+  document.getElementById('btnStartTour').title = t('tourBtnTitle');
   document.getElementById('poolPillTitle').title = t('poolTitle');
   document.getElementById('btnToggleBgm').title = t('bgmTitle');
   document.getElementById('btnExportCsv').title = t('exportCsvTitle');
@@ -222,6 +322,8 @@ function applyLanguage() {
   document.getElementById('btnNextPrize').title = t('nextPrizeTitle');
   document.getElementById('inputPrizeName').placeholder = t('phPrizeName');
   document.getElementById('inputBulkParticipants').placeholder = t('phBulkParticipants');
+  document.getElementById('searchPrizeModal').placeholder = t('phSearchPrize');
+  document.getElementById('searchParticipantModal').placeholder = t('phSearchParticipant');
   syncFullscreenIcon();
 }
 
@@ -616,6 +718,11 @@ async function rerollSingleSlot(slotIndex) {
 // ==========================================
 // 5. RENDER UI
 // ==========================================
+function formatPrizeLabel(p, idx) {
+  const mark = p.winners?.length ? '✓ ' : '';
+  return `${mark}#${idx + 1} ${p.name} (${t('winnerCountShort', p.winnerCount)})`;
+}
+
 function renderAll() {
   document.title = `${state.webName} — ${state.eventName}`;
   document.getElementById('displayWebName').textContent = state.webName;
@@ -626,14 +733,14 @@ function renderAll() {
   select.innerHTML = '';
   if (state.prizes.length === 0) {
     const opt = document.createElement('option');
+    opt.value = '';
     opt.textContent = t('noPrizeOpt');
     select.appendChild(opt);
   } else {
     state.prizes.forEach((p, idx) => {
       const opt = document.createElement('option');
       opt.value = p.id;
-      const mark = p.winners?.length ? '✓ ' : '';
-      opt.textContent = `${mark}#${idx + 1} ${p.name} (${t('winnerCountShort', p.winnerCount)})`;
+      opt.textContent = formatPrizeLabel(p, idx);
       if (p.id === state.selectedPrizeId) opt.selected = true;
       select.appendChild(opt);
     });
@@ -641,6 +748,7 @@ function renderAll() {
 
   const prize = getActivePrize();
   const imgEl = document.getElementById('prizeImage');
+  const imgBox = imgEl.parentElement;
   const placeholderEl = document.getElementById('prizePlaceholder');
 
   if (!prize) {
@@ -649,6 +757,7 @@ function renderAll() {
     document.getElementById('prizeStatusText').textContent = t('noPrizeDesc');
     imgEl.style.display = 'none';
     placeholderEl.style.display = 'block';
+    imgBox.classList.remove('zoomable');
     document.getElementById('winnersGrid').innerHTML = '';
   } else {
     document.getElementById('prizeQuotaBadge').textContent = t('quotaText', prize.winnerCount);
@@ -658,9 +767,11 @@ function renderAll() {
       imgEl.src = prize.image;
       imgEl.style.display = 'block';
       placeholderEl.style.display = 'none';
+      imgBox.classList.add('zoomable');
     } else {
       imgEl.style.display = 'none';
       placeholderEl.style.display = 'block';
+      imgBox.classList.remove('zoomable');
     }
 
     const drawn = prize.winners && prize.winners.length > 0;
@@ -716,26 +827,35 @@ function updateSpinButtonState() {
 function renderModalLists() {
   const prizeContainer = document.getElementById('prizeListContainer');
   prizeContainer.innerHTML = '';
-  state.prizes.forEach((p, idx) => {
-    const item = document.createElement('div');
-    item.className = 'list-item';
-    item.innerHTML = `
-      <div class="list-item-left">
-        ${p.image ? `<img src="${p.image}" class="thumb-mini" />` : `<div class="thumb-mini" style="display:flex;align-items:center;justify-content:center;">🎁</div>`}
-        <div>
-          <strong>#${idx + 1} ${escapeHtml(p.name)}</strong>
-          <div style="font-size:0.78rem;color:var(--text-muted);">${t('winnerCountShort', p.winnerCount)}${p.winners?.length ? t('drawnSuffix') : ''}</div>
+  const pq = prizeModalQuery.trim().toLowerCase();
+
+  const filteredPrizes = state.prizes
+    .map((p, idx) => ({ p, idx }))
+    .filter(({ p, idx }) => !pq || p.name.toLowerCase().includes(pq) || `#${idx + 1}`.includes(pq));
+
+  if (filteredPrizes.length === 0) {
+    prizeContainer.innerHTML = `<div class="list-empty">${escapeHtml(t('noMatchPrize'))}</div>`;
+  } else {
+    filteredPrizes.forEach(({ p, idx }) => {
+      const item = document.createElement('div');
+      item.className = 'list-item';
+      item.innerHTML = `
+        <div class="list-item-left">
+          ${p.image ? `<img src="${p.image}" class="thumb-mini" />` : `<div class="thumb-mini" style="display:flex;align-items:center;justify-content:center;">🎁</div>`}
+          <div>
+            <strong>#${idx + 1} ${escapeHtml(p.name)}</strong>
+            <div style="font-size:0.78rem;color:var(--text-muted);">${t('winnerCountShort', p.winnerCount)}${p.winners?.length ? t('drawnSuffix') : ''}</div>
+          </div>
         </div>
-      </div>
-      <div class="list-actions">
-        <button class="btn btn-edit btn-sm" data-edit-prize="${p.id}">${t('btnEdit')}</button>
-        ${p.image ? `<button class="btn btn-ghost btn-sm" data-clear-img="${p.id}">${t('btnRemoveImg')}</button>` : ''}
-        ${p.winners?.length ? `<button class="btn btn-warning btn-sm" data-reset-prize="${p.id}">${t('btnReset')}</button>` : ''}
-        <button class="btn btn-danger btn-sm" data-del-prize="${p.id}">${t('btnDelete')}</button>
-      </div>
-    `;
-    prizeContainer.appendChild(item);
-  });
+        <div class="list-actions">
+          <button class="btn btn-edit btn-sm" data-edit-prize="${p.id}">${t('btnEdit')}</button>
+          ${p.winners?.length ? `<button class="btn btn-warning btn-sm" data-reset-prize="${p.id}">${t('btnReset')}</button>` : ''}
+          <button class="btn btn-danger btn-sm" data-del-prize="${p.id}">${t('btnDelete')}</button>
+        </div>
+      `;
+      prizeContainer.appendChild(item);
+    });
+  }
 
   const total = state.participants.length;
   const avail = state.participants.filter(p => p.status === 'available').length;
@@ -745,26 +865,44 @@ function renderModalLists() {
 
   const partContainer = document.getElementById('participantListContainer');
   partContainer.innerHTML = '';
-  state.participants.forEach((p) => {
-    const wonLabel = p.status === 'won' && p.prizeWon ? t('statusWon', p.prizeWon) : t('statusWonShort');
-    const row = document.createElement('div');
-    row.className = 'list-item';
-    row.innerHTML = `
-      <div>
-        <strong>${escapeHtml(p.name)}</strong>
-        ${p.dept ? `<span style="color:var(--text-muted);font-size:0.82rem;"> — ${escapeHtml(p.dept)}</span>` : ''}
-      </div>
-      <div class="list-actions">
-        <select class="status-select status-${p.status}" data-status-part="${p.id}">
-          <option value="available" ${p.status === 'available' ? 'selected' : ''}>${t('statusAvail')}</option>
-          <option value="absent" ${p.status === 'absent' ? 'selected' : ''}>${t('statusAbsent')}</option>
-          <option value="won" ${p.status === 'won' ? 'selected' : ''}>${escapeHtml(wonLabel)}</option>
-        </select>
-        <button class="btn btn-edit btn-sm" data-edit-part="${p.id}">${t('btnEdit')}</button>
-      </div>
-    `;
-    partContainer.appendChild(row);
+  const uq = participantModalQuery.trim().toLowerCase();
+
+  const filteredParts = state.participants.filter(p => {
+    if (!uq) return true;
+    const statusText = p.status === 'won'
+      ? (p.prizeWon ? t('statusWon', p.prizeWon) : t('statusWonShort'))
+      : (p.status === 'absent' ? t('statusAbsent') : t('statusAvail'));
+    return (
+      p.name.toLowerCase().includes(uq) ||
+      (p.dept || '').toLowerCase().includes(uq) ||
+      statusText.toLowerCase().includes(uq)
+    );
   });
+
+  if (filteredParts.length === 0) {
+    partContainer.innerHTML = `<div class="list-empty">${escapeHtml(t('noMatchParticipant'))}</div>`;
+  } else {
+    filteredParts.forEach((p) => {
+      const wonLabel = p.status === 'won' && p.prizeWon ? t('statusWon', p.prizeWon) : t('statusWonShort');
+      const row = document.createElement('div');
+      row.className = 'list-item';
+      row.innerHTML = `
+        <div>
+          <strong>${escapeHtml(p.name)}</strong>
+          ${p.dept ? `<span style="color:var(--text-muted);font-size:0.82rem;"> — ${escapeHtml(p.dept)}</span>` : ''}
+        </div>
+        <div class="list-actions">
+          <select class="status-select status-${p.status}" data-status-part="${p.id}">
+            <option value="available" ${p.status === 'available' ? 'selected' : ''}>${t('statusAvail')}</option>
+            <option value="absent" ${p.status === 'absent' ? 'selected' : ''}>${t('statusAbsent')}</option>
+            <option value="won" ${p.status === 'won' ? 'selected' : ''}>${escapeHtml(wonLabel)}</option>
+          </select>
+          <button class="btn btn-edit btn-sm" data-edit-part="${p.id}">${t('btnEdit')}</button>
+        </div>
+      `;
+      partContainer.appendChild(row);
+    });
+  }
 }
 
 function escapeHtml(str) {
@@ -783,11 +921,173 @@ function syncFullscreenIcon() {
 }
 
 // ==========================================
-// 6. EVENT LISTENERS
+// 6. SUB-MODAL EDIT CONTROLLERS
+// ==========================================
+function syncEditPrizePreview(imgSrc) {
+  const preview = document.getElementById('editPrizeImgPreview');
+  const placeholder = document.getElementById('editPrizeImgPlaceholder');
+  const clearBtn = document.getElementById('btnClearEditPrizeImg');
+
+  if (imgSrc) {
+    preview.src = imgSrc;
+    preview.style.display = 'block';
+    placeholder.style.display = 'none';
+    clearBtn.style.display = 'inline-flex';
+  } else {
+    preview.src = '';
+    preview.style.display = 'none';
+    placeholder.style.display = 'flex';
+    clearBtn.style.display = 'none';
+  }
+}
+
+function openEditPrizeModal(prizeId) {
+  const target = state.prizes.find(p => p.id === prizeId);
+  if (!target) return;
+
+  editingPrizeId = prizeId;
+  editingPrizePendingImage = null;
+
+  document.getElementById('editPrizeName').value = target.name;
+  document.getElementById('editPrizeWinners').value = target.winnerCount;
+  document.getElementById('editPrizeImageInput').value = '';
+  syncEditPrizePreview(target.image || '');
+
+  document.getElementById('editPrizeModal').classList.remove('hidden');
+  document.getElementById('editPrizeName').focus();
+}
+
+function closeEditPrizeModal() {
+  editingPrizeId = null;
+  editingPrizePendingImage = null;
+  document.getElementById('editPrizeModal').classList.add('hidden');
+}
+
+function openEditParticipantModal(partId) {
+  const person = state.participants.find(p => p.id === partId);
+  if (!person) return;
+
+  editingPartId = partId;
+  document.getElementById('editPartName').value = person.name;
+  document.getElementById('editPartDept').value = person.dept || '';
+
+  document.getElementById('editParticipantModal').classList.remove('hidden');
+  document.getElementById('editPartName').focus();
+}
+
+function closeEditParticipantModal() {
+  editingPartId = null;
+  document.getElementById('editParticipantModal').classList.add('hidden');
+}
+
+function openSelectPrizeWinModal(partId) {
+  const person = state.participants.find(p => p.id === partId);
+  if (!person) return;
+
+  pendingWinPartId = partId;
+  document.getElementById('selectPrizeWinSubtitle').textContent = t('selectPrizeWinSubtitle', person.name);
+
+  const dropdown = document.getElementById('selectPrizeWinDropdown');
+  dropdown.innerHTML = '';
+  state.prizes.forEach((pr, idx) => {
+    const opt = document.createElement('option');
+    opt.value = pr.id;
+    opt.textContent = `#${idx + 1} ${pr.name}`;
+    dropdown.appendChild(opt);
+  });
+
+  document.getElementById('selectPrizeWinModal').classList.remove('hidden');
+  dropdown.focus();
+}
+
+function closeSelectPrizeWinModal(revert = true) {
+  pendingWinPartId = null;
+  document.getElementById('selectPrizeWinModal').classList.add('hidden');
+  if (revert) renderModalLists();
+}
+
+// ==========================================
+// 7. SPOTLIGHT TOUR CONTROLLER
+// ==========================================
+let tourIndex = 0;
+
+function positionTourStep() {
+  const steps = t('tourSteps');
+  const step = steps[tourIndex];
+  const overlay = document.getElementById('tourOverlay');
+  if (!step || overlay.classList.contains('hidden')) return;
+
+  const targetEl = document.querySelector(step.target);
+  const spotlight = document.getElementById('tourSpotlight');
+  const tooltip = document.getElementById('tourTooltip');
+
+  document.getElementById('tourStepBadge').textContent = `${tourIndex + 1} / ${steps.length}`;
+  document.getElementById('tourTitle').textContent = step.title;
+  document.getElementById('tourDesc').innerHTML = step.desc;
+  document.getElementById('btnTourSkip').textContent = t('tourSkip');
+  document.getElementById('btnTourPrev').textContent = t('tourPrev');
+  document.getElementById('btnTourPrev').style.display = tourIndex === 0 ? 'none' : 'inline-flex';
+  document.getElementById('btnTourNext').textContent = tourIndex === steps.length - 1 ? t('tourDone') : t('tourNext');
+
+  if (!targetEl) return;
+
+  targetEl.scrollIntoView({ behavior: 'instant', block: 'center' });
+  const rect = targetEl.getBoundingClientRect();
+  const pad = 8;
+
+  spotlight.style.top = `${Math.max(4, rect.top - pad)}px`;
+  spotlight.style.left = `${Math.max(4, rect.left - pad)}px`;
+  spotlight.style.width = `${rect.width + pad * 2}px`;
+  spotlight.style.height = `${rect.height + pad * 2}px`;
+
+  const tipRect = tooltip.getBoundingClientRect();
+  const margin = 14;
+  let top = rect.bottom + pad + margin;
+  if (top + tipRect.height > window.innerHeight - 12) {
+    top = rect.top - pad - margin - tipRect.height;
+  }
+  top = Math.max(12, Math.min(top, window.innerHeight - tipRect.height - 12));
+
+  let left = rect.left + rect.width / 2 - tipRect.width / 2;
+  left = Math.max(12, Math.min(left, window.innerWidth - tipRect.width - 12));
+
+  tooltip.style.top = `${top}px`;
+  tooltip.style.left = `${left}px`;
+}
+
+function startTour() {
+  stopConfetti();
+  const tourBtn = document.getElementById('btnStartTour');
+  if (tourBtn) tourBtn.classList.remove('tour-pulse');
+  try {
+    localStorage.setItem(TOUR_SEEN_KEY, '1');
+  } catch (e) {}
+
+  tourIndex = 0;
+  const overlay = document.getElementById('tourOverlay');
+  overlay.classList.remove('hidden');
+  overlay.setAttribute('aria-hidden', 'false');
+  requestAnimationFrame(positionTourStep);
+}
+
+function closeTour() {
+  const overlay = document.getElementById('tourOverlay');
+  overlay.classList.add('hidden');
+  overlay.setAttribute('aria-hidden', 'true');
+}
+
+// ==========================================
+// 8. EVENT LISTENERS
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
   loadState();
   renderAll();
+
+  // Flash tombol lampu jika pengunjung baru pertama kali membuka website
+  const tourBtn = document.getElementById('btnStartTour');
+  if (tourBtn && !localStorage.getItem(TOUR_SEEN_KEY)) {
+    tourBtn.classList.add('tour-pulse');
+  }
 
   // Language Toggle (ID <-> EN)
   document.getElementById('btnToggleLang').addEventListener('click', () => {
@@ -797,10 +1097,21 @@ document.addEventListener('DOMContentLoaded', () => {
     renderAll();
   });
 
+  // Dropdown Pilih Hadiah (Halaman Utama)
   document.getElementById('prizeSelect').addEventListener('change', (e) => {
-    state.selectedPrizeId = e.target.value;
+    state.selectedPrizeId = e.target.value || null;
     saveState();
     renderAll();
+  });
+
+  // Search bar di Modal Hadiah & Peserta
+  document.getElementById('searchPrizeModal').addEventListener('input', (e) => {
+    prizeModalQuery = e.target.value;
+    renderModalLists();
+  });
+  document.getElementById('searchParticipantModal').addEventListener('input', (e) => {
+    participantModalQuery = e.target.value;
+    renderModalLists();
   });
 
   document.getElementById('btnPrevPrize').addEventListener('click', () => {
@@ -816,7 +1127,168 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnSpin').addEventListener('click', startMainDraw);
   document.getElementById('btnToggleBgm').addEventListener('click', () => sound.toggleBgm());
 
-  // Modal
+  // Lightbox Preview Gambar Hadiah
+  const lightbox = document.getElementById('imageLightbox');
+  const lightboxImg = document.getElementById('lightboxImg');
+  const lightboxCaption = document.getElementById('lightboxCaption');
+
+  function closeLightbox() {
+    lightbox.classList.add('hidden');
+    lightbox.setAttribute('aria-hidden', 'true');
+  }
+
+  document.getElementById('prizeImage').addEventListener('click', () => {
+    const prize = getActivePrize();
+    if (!prize || !prize.image) return;
+    lightboxImg.src = prize.image;
+    lightboxCaption.textContent = prize.name;
+    lightbox.classList.remove('hidden');
+    lightbox.setAttribute('aria-hidden', 'false');
+  });
+
+  document.getElementById('btnCloseLightbox').addEventListener('click', closeLightbox);
+  lightbox.addEventListener('click', (e) => {
+    if (e.target === lightbox) closeLightbox();
+  });
+
+  // Escape handler untuk Lightbox & sub-modal edit
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!document.getElementById('editPrizeModal').classList.contains('hidden')) {
+      closeEditPrizeModal();
+    } else if (!document.getElementById('editParticipantModal').classList.contains('hidden')) {
+      closeEditParticipantModal();
+    } else if (!document.getElementById('selectPrizeWinModal').classList.contains('hidden')) {
+      closeSelectPrizeWinModal(true);
+    } else if (!lightbox.classList.contains('hidden')) {
+      closeLightbox();
+    }
+  });
+
+  // Sub-Modal: Edit Hadiah Listeners
+  document.getElementById('btnCloseEditPrize').addEventListener('click', closeEditPrizeModal);
+  document.getElementById('btnCancelEditPrize').addEventListener('click', closeEditPrizeModal);
+  document.getElementById('editPrizeModal').addEventListener('click', (e) => {
+    if (e.target.id === 'editPrizeModal') closeEditPrizeModal();
+  });
+
+  document.getElementById('btnClearEditPrizeImg').addEventListener('click', () => {
+    editingPrizePendingImage = '';
+    document.getElementById('editPrizeImageInput').value = '';
+    syncEditPrizePreview('');
+  });
+
+  document.getElementById('editPrizeImageInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const compressed = await compressImage(file);
+    editingPrizePendingImage = compressed;
+    syncEditPrizePreview(compressed);
+  });
+
+  document.getElementById('formEditPrize').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const target = state.prizes.find(p => p.id === editingPrizeId);
+    if (!target) return closeEditPrizeModal();
+
+    const newName = document.getElementById('editPrizeName').value.trim();
+    const newCount = Math.min(20, Math.max(1, parseInt(document.getElementById('editPrizeWinners').value, 10) || 1));
+
+    if (newName) {
+      const oldName = target.name;
+      target.name = newName;
+      state.participants.forEach(emp => {
+        if (target.winners?.includes(emp.id) && emp.prizeWon === oldName) {
+          emp.prizeWon = newName;
+        }
+      });
+    }
+    target.winnerCount = newCount;
+
+    if (editingPrizePendingImage !== null) {
+      target.image = editingPrizePendingImage;
+    }
+
+    saveState();
+    renderAll();
+    closeEditPrizeModal();
+  });
+
+  // Sub-Modal: Edit Peserta Listeners
+  document.getElementById('btnCloseEditPart').addEventListener('click', closeEditParticipantModal);
+  document.getElementById('btnCancelEditPart').addEventListener('click', closeEditParticipantModal);
+  document.getElementById('editParticipantModal').addEventListener('click', (e) => {
+    if (e.target.id === 'editParticipantModal') closeEditParticipantModal();
+  });
+
+  document.getElementById('formEditParticipant').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const person = state.participants.find(p => p.id === editingPartId);
+    if (!person) return closeEditParticipantModal();
+
+    const newName = document.getElementById('editPartName').value.trim();
+    const newDept = document.getElementById('editPartDept').value.trim();
+    if (newName) person.name = newName;
+    person.dept = newDept;
+
+    saveState();
+    renderAll();
+    closeEditParticipantModal();
+  });
+
+  // Sub-Modal: Pilih Hadiah untuk Status Menang Listeners
+  document.getElementById('btnCloseSelectPrizeWin').addEventListener('click', () => closeSelectPrizeWinModal(true));
+  document.getElementById('btnCancelSelectPrizeWin').addEventListener('click', () => closeSelectPrizeWinModal(true));
+  document.getElementById('selectPrizeWinModal').addEventListener('click', (e) => {
+    if (e.target.id === 'selectPrizeWinModal') closeSelectPrizeWinModal(true);
+  });
+
+  document.getElementById('formSelectPrizeWin').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const person = state.participants.find(p => p.id === pendingWinPartId);
+    const prizeId = document.getElementById('selectPrizeWinDropdown').value;
+    const targetPrize = state.prizes.find(pr => pr.id === prizeId);
+    if (!person || !targetPrize) return closeSelectPrizeWinModal(true);
+
+    if (!Array.isArray(targetPrize.winners)) targetPrize.winners = [];
+    if (!targetPrize.winners.includes(person.id)) {
+      targetPrize.winners.push(person.id);
+    }
+    person.status = 'won';
+    person.prizeWon = targetPrize.name;
+
+    saveState();
+    renderAll();
+    closeSelectPrizeWinModal(false);
+  });
+
+  // Spotlight Tour Listeners
+  document.getElementById('btnStartTour').addEventListener('click', startTour);
+  document.getElementById('btnTourSkip').addEventListener('click', closeTour);
+  document.getElementById('btnTourPrev').addEventListener('click', () => {
+    if (tourIndex > 0) {
+      tourIndex--;
+      positionTourStep();
+    }
+  });
+  document.getElementById('btnTourNext').addEventListener('click', () => {
+    const steps = t('tourSteps');
+    if (tourIndex < steps.length - 1) {
+      tourIndex++;
+      positionTourStep();
+    } else {
+      closeTour();
+    }
+  });
+  window.addEventListener('resize', positionTourStep);
+  document.addEventListener('keydown', (e) => {
+    const overlay = document.getElementById('tourOverlay');
+    if (overlay.classList.contains('hidden')) return;
+    if (e.key === 'ArrowRight') document.getElementById('btnTourNext').click();
+    if (e.key === 'ArrowLeft') document.getElementById('btnTourPrev').click();
+  });
+
+  // Modal Pengaturan
   const modal = document.getElementById('setupModal');
   document.getElementById('btnOpenSetup').addEventListener('click', () => {
     document.getElementById('inputWebName').value = state.webName;
@@ -877,64 +1349,14 @@ document.addEventListener('DOMContentLoaded', () => {
     renderAll();
   });
 
-  // Edit / Remove Image / Reset / Delete Prize
+  // Edit / Reset / Delete Prize
   document.getElementById('prizeListContainer').addEventListener('click', (e) => {
     const editId = e.target.dataset.editPrize;
-    const clearImgId = e.target.dataset.clearImg;
     const delId = e.target.dataset.delPrize;
     const resetId = e.target.dataset.resetPrize;
 
     if (editId) {
-      const target = state.prizes.find(p => p.id === editId);
-      if (!target) return;
-
-      const newName = prompt(t('promptPrizeName'), target.name);
-      if (newName === null) return;
-      const trimmedName = newName.trim();
-      if (trimmedName) {
-        const oldName = target.name;
-        target.name = trimmedName;
-        state.participants.forEach(emp => {
-          if (target.winners?.includes(emp.id) && emp.prizeWon === oldName) {
-            emp.prizeWon = trimmedName;
-          }
-        });
-      }
-
-      const newCountStr = prompt(t('promptPrizeCount'), target.winnerCount);
-      if (newCountStr !== null) {
-        const parsed = parseInt(newCountStr, 10);
-        if (!isNaN(parsed) && parsed >= 1 && parsed <= 20) {
-          target.winnerCount = parsed;
-        }
-      }
-
-      saveState();
-      renderAll();
-
-      if (confirm(t('confirmReplaceImg'))) {
-        const picker = document.createElement('input');
-        picker.type = 'file';
-        picker.accept = 'image/*';
-        picker.onchange = async (ev) => {
-          const file = ev.target.files[0];
-          if (!file) return;
-          target.image = await compressImage(file);
-          saveState();
-          renderAll();
-        };
-        picker.click();
-      }
-      return;
-    }
-
-    if (clearImgId) {
-      const target = state.prizes.find(p => p.id === clearImgId);
-      if (target) {
-        target.image = '';
-        saveState();
-        renderAll();
-      }
+      openEditPrizeModal(editId);
       return;
     }
 
@@ -965,22 +1387,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Edit Peserta (Nama & Divisi)
+  // Edit Peserta (Buka Card)
   document.getElementById('participantListContainer').addEventListener('click', (e) => {
     const editId = e.target.dataset.editPart;
     if (!editId) return;
-    const person = state.participants.find(p => p.id === editId);
-    if (!person) return;
-
-    const newName = prompt(t('promptPartName'), person.name);
-    if (newName === null) return;
-    if (newName.trim()) person.name = newName.trim();
-
-    const newDept = prompt(t('promptPartDept'), person.dept || '');
-    if (newDept !== null) person.dept = newDept.trim();
-
-    saveState();
-    renderAll();
+    openEditParticipantModal(editId);
   });
 
   // Edit Status Peserta (Aktif / Gugur / Menang)
@@ -1019,27 +1430,7 @@ document.addEventListener('DOMContentLoaded', () => {
         e.target.value = oldStatus;
         return;
       }
-      const listText = state.prizes.map((pr, idx) => `${idx + 1}. ${pr.name}`).join('\n');
-      const choiceStr = prompt(t('promptSelectPrizeWin', listText), '1');
-      if (choiceStr === null) {
-        e.target.value = oldStatus;
-        return;
-      }
-      const idx = parseInt(choiceStr, 10) - 1;
-      const targetPrize = state.prizes[idx];
-      if (!targetPrize) {
-        e.target.value = oldStatus;
-        return;
-      }
-
-      if (!Array.isArray(targetPrize.winners)) targetPrize.winners = [];
-      if (!targetPrize.winners.includes(person.id)) {
-        targetPrize.winners.push(person.id);
-      }
-      person.status = 'won';
-      person.prizeWon = targetPrize.name;
-      saveState();
-      renderAll();
+      openSelectPrizeWinModal(person.id);
       return;
     }
 

@@ -235,6 +235,42 @@ body {
   flex-shrink: 0;
 }
 
+.btn-icon-sm {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  flex-shrink: 0;
+  color: #d97706;
+  position: relative;
+}
+
+.btn-icon-sm:hover:not(:disabled) {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #b45309;
+}
+
+/* Efek flashing / pulse halus untuk pengunjung pertama kali */
+.btn-icon-sm.tour-pulse {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #b45309;
+  animation: bulbFlash 1.6s ease-in-out infinite;
+}
+
+@keyframes bulbFlash {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55);
+    transform: scale(1);
+    background: #fef3c7;
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(245, 158, 11, 0);
+    transform: scale(1.08);
+    background: #fde68a;
+  }
+}
+
 .file-btn { cursor: pointer; }
 
 /* =========================================
@@ -332,9 +368,9 @@ body {
 .prize-card:hover { transform: translateY(-2px); }
 
 .prize-img-box {
-  width: clamp(96px, 13vw, 148px);
-  height: clamp(96px, 13vw, 148px);
-  border-radius: 20px;
+  width: clamp(130px, 17vw, 200px);
+  height: clamp(130px, 17vw, 200px);
+  border-radius: 22px;
   background: var(--surface-soft);
   border: 1.5px solid var(--border);
   display: flex;
@@ -342,9 +378,21 @@ body {
   justify-content: center;
   overflow: hidden;
   flex-shrink: 0;
+  transition: transform 0.2s var(--ease-smooth), box-shadow 0.2s ease, border-color 0.2s ease;
 }
+
+.prize-img-box.zoomable {
+  cursor: zoom-in;
+}
+
+.prize-img-box.zoomable:hover {
+  transform: scale(1.03);
+  border-color: var(--primary);
+  box-shadow: var(--shadow-md);
+}
+
 .prize-img-box img { width: 100%; height: 100%; object-fit: cover; display: none; }
-.prize-placeholder { font-size: clamp(2.6rem, 5vw, 3.6rem); }
+.prize-placeholder { font-size: clamp(2.8rem, 5.5vw, 4rem); }
 
 .prize-info {
   flex: 1;
@@ -541,7 +589,7 @@ body {
 .btn-reroll:disabled { opacity: 0.35; cursor: not-allowed; }
 
 /* =========================================
-   MODAL SETTINGS
+   MODAL SETTINGS & SUB-MODALS (EDIT CARDS)
    ========================================= */
 .modal-backdrop {
   position: fixed;
@@ -554,6 +602,10 @@ body {
   justify-content: center;
   padding: 16px;
   animation: fadeIn 0.2s ease;
+}
+.modal-backdrop-top {
+  z-index: 150;
+  background: rgba(6, 27, 48, 0.56);
 }
 .modal-backdrop.hidden { display: none; }
 
@@ -571,6 +623,10 @@ body {
   animation: modalSlideUp 0.28s var(--ease-smooth);
 }
 
+.modal-box-sm {
+  max-width: 460px;
+}
+
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes modalSlideUp {
   from { opacity: 0; transform: translateY(14px) scale(0.98); }
@@ -586,6 +642,13 @@ body {
 }
 .modal-header h2 { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
 .modal-subtitle { font-size: 0.88rem; color: var(--text-muted); margin-top: 3px; }
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
 
 .btn-close {
   width: 36px;
@@ -631,7 +694,8 @@ body {
 .form-group label { display: block; font-size: 0.86rem; font-weight: 700; color: var(--text-main); margin-bottom: 6px; }
 .form-group input[type="text"],
 .form-group input[type="number"],
-.form-group textarea {
+.form-group textarea,
+.form-select {
   width: 100%;
   background: #f8fafc;
   color: var(--text-main);
@@ -643,10 +707,36 @@ body {
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 .form-group input:focus,
-.form-group textarea:focus {
+.form-group textarea:focus,
+.form-select:focus {
   background: #ffffff;
   border-color: var(--primary);
   box-shadow: 0 0 0 4px var(--primary-soft);
+}
+
+.edit-img-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.edit-img-preview img,
+.edit-img-placeholder {
+  width: 58px;
+  height: 58px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-soft);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.edit-img-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
 }
 
 .form-row { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -743,17 +833,242 @@ body {
   border: 1.5px solid var(--border);
 }
 
-.status-tag {
-  font-size: 0.74rem;
-  font-weight: 700;
-  padding: 4px 10px;
-  border-radius: 9999px;
-}
 .status-available { background: #dcfce7; color: #166534; }
 .status-won { background: #d7f0fd; color: #075985; }
 .status-absent { background: #ffe4e6; color: #9f1239; }
 
+/* Dropdown edit status peserta */
+.status-select {
+  border: 1.5px solid transparent;
+  border-radius: 9999px;
+  padding: 5px 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.status-select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
 .stats-bar { font-size: 0.88rem; font-weight: 700; color: var(--text-muted); margin-bottom: 10px; }
+
+/* =========================================
+   IMAGE LIGHTBOX POPUP
+   ========================================= */
+.lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(6, 27, 48, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: fadeIn 0.2s ease;
+}
+
+.lightbox-backdrop.hidden {
+  display: none;
+}
+
+.lightbox-content {
+  max-width: min(92vw, 760px);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  animation: modalSlideUp 0.25s var(--ease-smooth);
+}
+
+.lightbox-content img {
+  max-width: 100%;
+  max-height: 76vh;
+  border-radius: 20px;
+  background: #ffffff;
+  object-fit: contain;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.lightbox-content p {
+  color: #ffffff;
+  font-size: clamp(1rem, 1.8vw, 1.35rem);
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: -0.02em;
+}
+
+.lightbox-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text-main);
+  font-size: 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.lightbox-close:hover {
+  background: #ffffff;
+  transform: scale(1.08) rotate(90deg);
+}
+
+/* =========================================
+   SPOTLIGHT TUTORIAL (COACH MARK)
+   ========================================= */
+.tour-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  overflow: hidden;
+}
+
+.tour-overlay.hidden {
+  display: none;
+}
+
+.tour-spotlight {
+  position: fixed;
+  border-radius: 16px;
+  box-shadow: 0 0 0 9999px rgba(6, 27, 48, 0.8), 0 0 0 4px var(--primary);
+  pointer-events: none;
+  transition: top 0.28s var(--ease-smooth),
+              left 0.28s var(--ease-smooth),
+              width 0.28s var(--ease-smooth),
+              height 0.28s var(--ease-smooth);
+}
+
+.tour-tooltip {
+  position: fixed;
+  width: min(350px, calc(100vw - 24px));
+  background: #ffffff;
+  color: var(--text-main);
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  padding: 18px 20px;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.35);
+  transition: top 0.28s var(--ease-smooth), left 0.28s var(--ease-smooth);
+  z-index: 301;
+}
+
+.tour-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.tour-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.tour-skip {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tour-skip:hover {
+  color: var(--text-main);
+  text-decoration: underline;
+}
+
+.tour-tooltip h3 {
+  font-size: 1.02rem;
+  font-weight: 800;
+  margin-bottom: 7px;
+  color: var(--text-main);
+}
+
+.tour-desc {
+  font-size: 0.87rem;
+  color: var(--text-muted);
+  line-height: 1.55;
+  margin-bottom: 16px;
+  text-align: justify;
+  text-justify: inter-word;
+}
+
+.tour-desc ul {
+  margin: 8px 0 0 18px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tour-desc li {
+  text-align: justify;
+  text-justify: inter-word;
+}
+
+.tour-desc li strong {
+  color: var(--text-main);
+}
+
+.tour-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* =========================================
+   SEARCH BAR (MODAL HADIAH & PESERTA)
+   ========================================= */
+.search-bar-wrap {
+  margin-bottom: 10px;
+}
+
+.search-input {
+  width: 100%;
+  background: #ffffff;
+  color: var(--text-main);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 9999px;
+  padding: 9px 16px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.search-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.list-empty {
+  text-align: center;
+  padding: 18px 12px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: #f8fafc;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 12px;
+}
 
 /* =========================================
    RESPONSIVE BREAKPOINTS (Tablet & Mobile)
